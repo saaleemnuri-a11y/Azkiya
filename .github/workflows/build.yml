@@ -1,0 +1,23 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Unpack project
+        run: if [ ! -f gradlew ]; then unzip -q azkiya.zip && cp -r azkiya/. . ; fi
+      - name: Test and build
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          chmod +x gradlew
+          ./gradlew --no-daemon testReleaseUnitTest assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk azkiya.apk
+      - name: Publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "build-${{ github.run_number }}" azkiya.apk --title "Azkiya ${{ github.run_number }}" --notes "APK" --target "${{ github.sha }}"
