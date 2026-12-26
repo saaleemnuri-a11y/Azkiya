@@ -1,0 +1,39 @@
+name: Build APK v2
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Unpack and fix
+        run: |
+          unzip -q azkiya.zip
+          sed -i 's/\boverlay\b/cover/g' azkiya/app/src/main/java/com/azkiya/challenge/ui/GameScreen.kt
+      - name: Test and build
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          cd azkiya
+          chmod +x gradlew
+          ./gradlew --no-daemon testReleaseUnitTest assembleRelease 2>&1 | tee ../build.log
+          cp app/build/outputs/apk/release/app-release.apk ../azkiya.apk
+      - name: Publish APK
+        run: gh release create "v2-${{ github.run_number }}" azkiya.apk --title "Azkiya ${{ github.run_number }}" --notes "APK" 2>&1 | tee -a build.log
+      - name: Save error log
+        if: failure()
+        run: |
+          git config user.name build
+          git config user.email build@localhost
+          git checkout -q --orphan build-log
+          git rm -rfq --cached .
+          git add -f build.log
+          git commit -qm log
+          git push -qf origin build-log
